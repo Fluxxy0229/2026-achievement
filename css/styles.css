@@ -1880,3 +1880,5 @@ input::placeholder {
   padding: 15px 10px 10px;
   overflow: visible;
 }
+.cake-decoration.style-stars:before,.cake-decoration.style-flowers:before,.cake-decoration.style-hearts:before{content:none;display:none}
+.cake-decoration-mark{position:absolute;z-index:1;transform:translate(-50%,-50%) rotate(var(--mark-tilt));font-family:system-ui,"Segoe UI Emoji","Apple Color Emoji",sans-serif;font-size:var(--mark-size);line-height:1;text-shadow:0 1px 2px rgba(76,57,48,.25);pointer-events:none}
