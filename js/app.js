@@ -320,7 +320,7 @@ function renderAchievementSticks(container, achievements, stage, compact) {
     if (!compact) {
         container.style.top = `calc(100% - ${192 + (rows - 1) * rowStep}px)`;
     } else {
-        container.style.top = `calc(100% - ${140 + (rows - 1) * rowStep}px)`;
+        container.style.top = `calc(100% - ${145 + (rows - 1) * rowStep}px)`;
     }
     achievements.forEach((achievement, index) => {
         const stick = document.createElement("button");
