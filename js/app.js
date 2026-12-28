@@ -12,7 +12,10 @@ const styles = [
     { id: "classic", label: "Classic" },
     { id: "sprinkles", label: "Sprinkles" },
     { id: "berries", label: "Berries" },
-    { id: "layered", label: "Layered" }
+    { id: "layered", label: "Layered" },
+    { id: "stars", label: "Stars" },
+    { id: "flowers", label: "Flowers" },
+    { id: "hearts", label: "Hearts" }
 ];
 const elements = {
     welcome: document.querySelector("#welcomeView"),
@@ -61,6 +64,34 @@ function cakeColorValue(cake) {
     const preset = colors.find(color => color.id === cake.color);
     if (preset) return preset.value;
     return /^#[\da-f]{6}$/i.test(cake.color || "") ? cake.color : colors[0].value;
+}
+
+function createRandomCakeDecorations(decoration, style, seed) {
+    if (!["stars", "flowers", "hearts"].includes(style)) return;
+    decoration.replaceChildren();
+    const symbols = { stars: ["✦", "✧", "★", "✩"], flowers: ["✿", "❀", "✾", "✽"], hearts: ["♥", "♡", "❤", "❥"] };
+    const palettes = { stars: ["#fff1ad", "#fff9e6", "#d8edf0", "#f3d3a9", "#e9d9f4"], flowers: ["#fff0e7", "#f2d8e8", "#fff5bf", "#d7eddf", "#e0e6fb"], hearts: ["#ffe3e7", "#fff6ef", "#f2cbd7", "#e8dff3", "#f4e8bd"] };
+    let state = [...String(seed || "cake")].reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 7);
+    const random = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+    const positions = [];
+    for (let index = 0; index < 11; index += 1) {
+        const mark = document.createElement("span");
+        mark.className = "cake-decoration-mark";
+        mark.textContent = symbols[style][Math.floor(random() * symbols[style].length)];
+        let point = { x: 10, y: 15 };
+        let attempts = 0;
+        do {
+            point = { x: 10 + random() * 80, y: 14 + random() * 68 };
+            attempts += 1;
+        } while (attempts < 30 && positions.some(existing => Math.hypot(existing.x - point.x, existing.y - point.y) < 19));
+        positions.push(point);
+        mark.style.left = `${point.x}%`;
+        mark.style.top = `${point.y}%`;
+        mark.style.color = palettes[style][Math.floor(random() * palettes[style].length)];
+        mark.style.setProperty("--mark-tilt", `${Math.round(random() * 36 - 18)}deg`);
+        mark.style.setProperty("--mark-size", `${10 + Math.round(random() * 9)}px`);
+        decoration.append(mark);
+    }
 }
 
 function normalizeCake(cake) {
@@ -299,6 +330,7 @@ function renderCake() {
     elements.cakeBody.style.setProperty("--frosting", color);
     elements.cakeWrap.className = `cake-wrap style-${currentCake.style}`;
     elements.cakeDecoration.className = `cake-decoration style-${currentCake.style}`;
+    createRandomCakeDecorations(elements.cakeDecoration, currentCake.style, `${currentCake.updatedAt || 0}-${currentCake.achievements.join("|")}`);
     renderAchievementSticks(elements.achievementSticks, currentCake.achievements, elements.cakeStage, false);
     elements.creatorName.textContent = activeUsername || "you";
     elements.greeting.textContent = `A cake for ${activeUsername || "your"}’s wins.`;
@@ -451,6 +483,7 @@ function makeGalleryCake(cake) {
     body.className = "cake-body";
     const decoration = document.createElement("div");
     decoration.className = `cake-decoration style-${cake.style}`;
+    createRandomCakeDecorations(decoration, cake.style, `${cake.updatedAt || 0}-${cake.achievements.join("|")}`);
     body.append(decoration);
     const plate = document.createElement("div");
     plate.className = "cake-plate";
