@@ -24,7 +24,7 @@ function nicknamePath(nickname) {
 function isValidCake(cake) {
     if (!cake || typeof cake !== "object" || Array.isArray(cake)) return false;
     const validColor = COLOR_IDS.has(cake.color) || (typeof cake.color === "string" && /^#[\da-f]{6}$/i.test(cake.color));
-    return validColor && STYLE_IDS.has(cake.style) && Array.isArray(cake.achievements) && cake.achievements.length <= 100 && cake.achievements.every(item => typeof item === "string" && item.trim().length > 0 && item.length <= 80);
+    return validColor && STYLE_IDS.has(cake.style) && Array.isArray(cake.achievements) && cake.achievements.length <= 100 && cake.achievements.every(item => typeof item === "string" && item.trim().length > 0 && item.length <= 150);
 }
 
 async function listAllBlobs() {
