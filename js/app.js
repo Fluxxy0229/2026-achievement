@@ -68,7 +68,7 @@ function normalizeCake(cake) {
     if (!Array.isArray(normalized.achievements)) {
         normalized.achievements = normalized.note ? [String(normalized.note)] : [];
     }
-    normalized.achievements = normalized.achievements.map(item => String(item).trim().slice(0, 80)).filter(Boolean);
+    normalized.achievements = normalized.achievements.map(item => String(item).trim().slice(0, 100)).filter(Boolean);
     delete normalized.note;
     delete normalized.candles;
     return normalized;
