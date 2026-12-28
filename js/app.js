@@ -68,7 +68,7 @@ function normalizeCake(cake) {
     if (!Array.isArray(normalized.achievements)) {
         normalized.achievements = normalized.note ? [String(normalized.note)] : [];
     }
-    normalized.achievements = normalized.achievements.map(item => String(item).trim().slice(0, 100)).filter(Boolean);
+    normalized.achievements = normalized.achievements.map(item => String(item).trim().slice(0, 150)).filter(Boolean);
     delete normalized.note;
     delete normalized.candles;
     return normalized;
@@ -264,7 +264,7 @@ function renderCustomizer() {
         elements.styleOptions.append(button);
     });
     elements.achievementInput.value = "";
-    elements.noteLength.textContent = "0/80";
+    elements.noteLength.textContent = "0/150";
     renderAchievementList();
 }
 
@@ -305,14 +305,14 @@ function renderCake() {
 }
 
 function addAchievement() {
-    const achievement = elements.achievementInput.value.trim().slice(0, 80);
+    const achievement = elements.achievementInput.value.trim().slice(0, 150);
     if (!achievement) {
         elements.achievementInput.focus();
         return;
     }
     currentCake.achievements.push(achievement);
     elements.achievementInput.value = "";
-    elements.noteLength.textContent = "0/80";
+    elements.noteLength.textContent = "0/150";
     elements.saveStatus.textContent = "Achievement added. Save your cake to keep it.";
     renderAchievementList();
     renderCake();
@@ -383,7 +383,7 @@ async function saveCake(event) {
     if (!activeUsername) return;
     const users = readUsers();
     const key = Object.keys(users).find(existing => nameKey(existing) === nameKey(activeUsername)) || activeUsername;
-    currentCake.achievements = currentCake.achievements.map(item => item.trim().slice(0, 80)).filter(Boolean);
+    currentCake.achievements = currentCake.achievements.map(item => item.trim().slice(0, 150)).filter(Boolean);
     currentCake.updatedAt = Date.now();
     users[key] = users[key] || { cake: defaultCake(), likes: [] };
     users[key].cake = { ...currentCake };
@@ -599,7 +599,7 @@ elements.cakeForm.addEventListener("submit", saveCake);
 elements.removeCake.addEventListener("click", removeCake);
 document.querySelector("#addAchievementButton").addEventListener("click", addAchievement);
 elements.achievementInput.addEventListener("input", () => {
-    elements.noteLength.textContent = `${elements.achievementInput.value.length}/80`;
+    elements.noteLength.textContent = `${elements.achievementInput.value.length}/150`;
 });
 elements.achievementInput.addEventListener("keydown", event => {
     if (event.key === "Enter") {
