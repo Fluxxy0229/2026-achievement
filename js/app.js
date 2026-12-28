@@ -320,7 +320,7 @@ function renderAchievementSticks(container, achievements, stage, compact) {
     if (!compact) {
         container.style.top = `calc(100% - ${192 + (rows - 1) * rowStep}px)`;
     } else {
-        container.style.top = `calc(100% - ${104 + (rows - 1) * rowStep}px)`;
+        container.style.top = `calc(100% - ${140 + (rows - 1) * rowStep}px)`;
     }
     achievements.forEach((achievement, index) => {
         const stick = document.createElement("button");
@@ -487,13 +487,18 @@ async function renderGallery(syncCloud = false) {
         const like = document.createElement("button");
         like.type = "button";
         like.className = "gallery-like";
-        like.hidden = !activeUsername;
         const likes = Array.isArray(user.likes) ? user.likes : [];
         const isLiked = Boolean(activeUsername && likes.some(item => nameKey(item) === nameKey(activeUsername)));
         like.classList.toggle("liked", isLiked);
-        like.innerHTML = `<i class="fa-${isLiked ? "solid" : "regular"} fa-heart"></i> ${likes.length}`;
+        like.innerHTML = `<i class="fa-solid fa-heart"></i> ${likes.length}`;
         like.setAttribute("aria-label", `${isLiked ? "Unlike" : "Like"} ${name}’s cake`);
-        like.addEventListener("click", () => toggleLike(name));
+        like.addEventListener("click", () => {
+            if (!activeUsername) {
+                showToast("Sign in with your nickname to like a cake.");
+                return;
+            }
+            toggleLike(name);
+        });
         const note = document.createElement("div");
         note.className = "gallery-card-note";
         const noteIcon = document.createElement("i");
