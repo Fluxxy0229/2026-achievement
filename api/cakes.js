@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { list, put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 
 const PREFIX = "cakes/";
 const NAME_PATTERN = /^[\p{L}\p{N}_. -]{2,24}$/u;
@@ -92,12 +92,28 @@ async function handlePost(request, response) {
     reply(response, 200, { user: { cake: record.cake, likes: record.likes } });
 }
 
+async function handleDelete(request, response) {
+    let body = request.body;
+    if (typeof body === "string") {
+        try {
+            body = JSON.parse(body);
+        } catch {
+            return reply(response, 400, { error: "Invalid JSON body." });
+        }
+    }
+    const nickname = normalizedNickname(body?.nickname);
+    if (!NAME_PATTERN.test(nickname)) return reply(response, 400, { error: "Nickname must be 2 to 24 supported characters." });
+    await del(nicknamePath(nickname), { storeId: process.env.ACHIEVEMENT_2026_STORE_ID });
+    reply(response, 200, { deleted: true });
+}
+
 export default async function handler(request, response) {
     if (!process.env.ACHIEVEMENT_2026_STORE_ID) return reply(response, 500, { error: "The connected Blob store ID is missing from this environment." });
     try {
         if (request.method === "GET") return await handleGet(response);
         if (request.method === "POST") return await handlePost(request, response);
-        response.setHeader("Allow", "GET, POST");
+        if (request.method === "DELETE") return await handleDelete(request, response);
+        response.setHeader("Allow", "GET, POST, DELETE");
         return reply(response, 405, { error: "Method not allowed." });
     } catch {
         return reply(response, 500, { error: "The cake storage service could not complete the request." });
