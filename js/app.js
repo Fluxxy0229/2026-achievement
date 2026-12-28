@@ -44,6 +44,7 @@ const elements = {
     emptyDescription: document.querySelector("#emptyDescription"),
     emptyAction: document.querySelector("#emptyAction"),
     saveStatus: document.querySelector("#saveStatus"),
+    removeCake: document.querySelector("#removeCakeButton"),
     toast: document.querySelector("#toast")
 };
 let activeUsername = null;
@@ -98,6 +99,16 @@ async function saveCloudUser(nickname, user) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nickname, cake: normalizeCake(user.cake), likes: user.likes || [] })
+    });
+    if (!response.ok) throw new Error("Cake storage is unavailable.");
+    return response.json();
+}
+
+async function deleteCloudUser(nickname) {
+    const response = await fetch("/api/cakes", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nickname })
     });
     if (!response.ok) throw new Error("Cake storage is unavailable.");
     return response.json();
@@ -320,7 +331,7 @@ function renderAchievementSticks(container, achievements, stage, compact) {
     if (!compact) {
         container.style.top = `calc(100% - ${192 + (rows - 1) * rowStep}px)`;
     } else {
-        container.style.top = `calc(100% - ${145 + (rows - 1) * rowStep}px)`;
+        container.style.top = `calc(100% - ${140 + (rows - 1) * rowStep}px)`;
     }
     achievements.forEach((achievement, index) => {
         const stick = document.createElement("button");
@@ -393,6 +404,32 @@ async function saveCake(event) {
             elements.saveStatus.textContent = "Could not save in this browser. Check storage settings.";
         }
     }
+}
+
+async function removeCake() {
+    if (!activeUsername) return;
+    if (!window.confirm("Remove your cake and all its achievements from the community? This cannot be undone.")) return;
+    const nickname = activeUsername;
+    if (cloudAvailable) {
+        try {
+            await deleteCloudUser(nickname);
+        } catch {
+            elements.saveStatus.textContent = "Could not remove your public cake. Please try again when cloud storage is available.";
+            return;
+        }
+    }
+    const users = readUsers();
+    const key = Object.keys(users).find(existing => nameKey(existing) === nameKey(nickname));
+    if (key) delete users[key];
+    writeUsers(users);
+    localStorage.removeItem(SESSION_KEY);
+    activeUsername = null;
+    currentCake = defaultCake();
+    selectedAchievementIndex = -1;
+    renderAccount();
+    switchView("my-cake");
+    if (cloudAvailable) showToast("Your cake and achievements were removed.");
+    else showToast("Your cake was removed from this device. Cloud storage is unavailable.");
 }
 
 function makeGalleryCake(cake) {
@@ -559,6 +596,7 @@ elements.loginForm.addEventListener("submit", event => {
 });
 
 elements.cakeForm.addEventListener("submit", saveCake);
+elements.removeCake.addEventListener("click", removeCake);
 document.querySelector("#addAchievementButton").addEventListener("click", addAchievement);
 elements.achievementInput.addEventListener("input", () => {
     elements.noteLength.textContent = `${elements.achievementInput.value.length}/80`;
