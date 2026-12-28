@@ -1882,3 +1882,8 @@ input::placeholder {
 }
 .cake-decoration.style-stars:before,.cake-decoration.style-flowers:before,.cake-decoration.style-hearts:before{content:none;display:none}
 .cake-decoration-mark{position:absolute;z-index:1;transform:translate(-50%,-50%) rotate(var(--mark-tilt));font-family:system-ui,"Segoe UI Emoji","Apple Color Emoji",sans-serif;font-size:var(--mark-size);line-height:1;text-shadow:0 1px 2px rgba(76,57,48,.25);pointer-events:none}
+.customizer-card{min-width:0}
+.style-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.style-row .style-button{width:100%;min-width:0;padding:0 5px;white-space:nowrap;font-size:9px}
+@media(max-width:700px){.style-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:390px){.style-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
