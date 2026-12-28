@@ -50,6 +50,7 @@ let activeUsername = null;
 let currentCake = defaultCake();
 let toastTimeout;
 let selectedAchievementIndex = -1;
+let cloudAvailable = false;
 
 function defaultCake() {
     return { color: "rose", style: "sprinkles", achievements: [], updatedAt: Date.now() };
@@ -85,6 +86,38 @@ function writeUsers(users) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
 }
 
+async function requestCloudUsers() {
+    const response = await fetch("/api/cakes", { cache: "no-store" });
+    if (!response.ok) throw new Error("Cake storage is unavailable.");
+    const result = await response.json();
+    return result.users && typeof result.users === "object" ? result.users : {};
+}
+
+async function saveCloudUser(nickname, user) {
+    const response = await fetch("/api/cakes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nickname, cake: normalizeCake(user.cake), likes: user.likes || [] })
+    });
+    if (!response.ok) throw new Error("Cake storage is unavailable.");
+    return response.json();
+}
+
+async function syncUsersFromCloud() {
+    const remoteUsers = await requestCloudUsers();
+    cloudAvailable = true;
+    const localUsers = readUsers();
+    for (const [nickname, user] of Object.entries(localUsers)) {
+        const exists = Object.keys(remoteUsers).some(remoteName => nameKey(remoteName) === nameKey(nickname));
+        if (!exists && user?.cake) {
+            await saveCloudUser(nickname, user);
+            remoteUsers[nickname] = { cake: normalizeCake(user.cake), likes: Array.isArray(user.likes) ? user.likes : [] };
+        }
+    }
+    writeUsers(remoteUsers);
+    return remoteUsers;
+}
+
 function normalizeName(name) {
     return name.trim().replace(/\s+/g, " ");
 }
@@ -104,7 +137,7 @@ function switchView(view) {
         button.setAttribute("aria-current", selected ? "page" : "false");
     });
     if (view === "my-cake" && signedIn) requestAnimationFrame(renderCake);
-    if (view === "community") renderGallery();
+    if (view === "community") renderGallery(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -128,14 +161,27 @@ function renderAccount() {
     elements.account.append(chip);
 }
 
-function signIn(name) {
-    const users = readUsers();
+async function signIn(name) {
+    let users;
+    try {
+        users = await syncUsersFromCloud();
+    } catch {
+        cloudAvailable = false;
+        users = readUsers();
+    }
     const key = nameKey(name);
     const foundKey = Object.keys(users).find(existing => nameKey(existing) === key);
     activeUsername = foundKey || name;
     selectedAchievementIndex = -1;
     if (!users[activeUsername]) {
         users[activeUsername] = { cake: defaultCake(), likes: [] };
+        if (cloudAvailable) {
+            try {
+                await saveCloudUser(activeUsername, users[activeUsername]);
+            } catch {
+                cloudAvailable = false;
+            }
+        }
         writeUsers(users);
     }
     currentCake = normalizeCake(users[activeUsername].cake);
@@ -145,6 +191,7 @@ function signIn(name) {
     renderCustomizer();
     renderCake();
     switchView("my-cake");
+    if (!cloudAvailable) showToast("Cloud storage isn’t connected yet. This cake is saved on this device only.");
 }
 
 function signOutUser() {
@@ -320,27 +367,31 @@ function renderAchievementSticks(container, achievements, stage, compact) {
     });
 }
 
-function saveCake(event) {
+async function saveCake(event) {
     event.preventDefault();
     if (!activeUsername) return;
     const users = readUsers();
-    const key = Object.keys(users).find(existing => nameKey(existing) === nameKey(activeUsername));
-    if (!key) {
-        signOutUser();
-        showToast("Your nickname is no longer available. Please sign in again.");
-        return;
-    }
+    const key = Object.keys(users).find(existing => nameKey(existing) === nameKey(activeUsername)) || activeUsername;
     currentCake.achievements = currentCake.achievements.map(item => item.trim().slice(0, 80)).filter(Boolean);
     currentCake.updatedAt = Date.now();
+    users[key] = users[key] || { cake: defaultCake(), likes: [] };
     users[key].cake = { ...currentCake };
     users[key].likes = Array.isArray(users[key].likes) ? users[key].likes : [];
     try {
+        if (cloudAvailable) await saveCloudUser(key, users[key]);
+        else throw new Error("Cloud storage is unavailable.");
         writeUsers(users);
         elements.saveStatus.textContent = "Your cake is saved. Look at you go!";
         showToast("Your 2026 cake is saved!");
         renderCake();
     } catch {
-        elements.saveStatus.textContent = "Couldn’t save in this browser. Check your storage settings.";
+        cloudAvailable = false;
+        try {
+            writeUsers(users);
+            elements.saveStatus.textContent = "Saved on this device. Cloud storage is unavailable.";
+        } catch {
+            elements.saveStatus.textContent = "Could not save in this browser. Check storage settings.";
+        }
     }
 }
 
@@ -392,8 +443,16 @@ function makeGalleryCake(cake) {
     return stage;
 }
 
-function renderGallery() {
-    const users = readUsers();
+async function renderGallery(syncCloud = false) {
+    let users = readUsers();
+    if (syncCloud) {
+        try {
+            users = await syncUsersFromCloud();
+        } catch {
+            cloudAvailable = false;
+            users = readUsers();
+        }
+    }
     const entries = Object.entries(users).filter(([, user]) => user?.cake);
     const term = elements.search.value.trim().toLocaleLowerCase();
     const visible = entries.filter(([name]) => name.toLocaleLowerCase().includes(term));
@@ -453,7 +512,7 @@ function hashName(name) {
     return [...name].reduce((total, character) => total + character.charCodeAt(0), 0);
 }
 
-function toggleLike(name) {
+async function toggleLike(name) {
     if (!activeUsername) return;
     const users = readUsers();
     const key = Object.keys(users).find(existing => nameKey(existing) === nameKey(name));
@@ -461,7 +520,13 @@ function toggleLike(name) {
     const likes = Array.isArray(users[key].likes) ? users[key].likes : [];
     const existing = likes.find(item => nameKey(item) === nameKey(activeUsername));
     users[key].likes = existing ? likes.filter(item => nameKey(item) !== nameKey(activeUsername)) : [...likes, activeUsername];
-    writeUsers(users);
+    try {
+        if (cloudAvailable) await saveCloudUser(key, users[key]);
+        writeUsers(users);
+    } catch {
+        cloudAvailable = false;
+        writeUsers(users);
+    }
     renderGallery();
 }
 
@@ -502,24 +567,31 @@ elements.achievementInput.addEventListener("keydown", event => {
 document.querySelectorAll(".nav-link").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
 document.querySelector("#shareViewButton").addEventListener("click", () => switchView("community"));
 document.querySelector("#backToCakeButton").addEventListener("click", () => switchView("my-cake"));
-elements.search.addEventListener("input", renderGallery);
+elements.search.addEventListener("input", () => renderGallery());
 elements.emptyAction.addEventListener("click", () => switchView("my-cake"));
 
-const rememberedUsername = localStorage.getItem(SESSION_KEY);
-if (rememberedUsername) {
-    const users = readUsers();
-    const key = Object.keys(users).find(name => nameKey(name) === nameKey(rememberedUsername));
-    if (key) {
-        activeUsername = key;
-        currentCake = normalizeCake(users[key].cake);
-        renderAccount();
-        renderCustomizer();
-        renderCake();
-        switchView("my-cake");
-    } else {
-        localStorage.removeItem(SESSION_KEY);
-        switchView("my-cake");
+async function initializeApp() {
+    switchView("my-cake");
+    const rememberedUsername = localStorage.getItem(SESSION_KEY);
+    let users = readUsers();
+    try {
+        users = await syncUsersFromCloud();
+    } catch {
+        cloudAvailable = false;
+        users = readUsers();
     }
-} else {
+    if (!rememberedUsername) return;
+    const key = Object.keys(users).find(name => nameKey(name) === nameKey(rememberedUsername));
+    if (!key) {
+        localStorage.removeItem(SESSION_KEY);
+        return;
+    }
+    activeUsername = key;
+    currentCake = normalizeCake(users[key].cake);
+    renderAccount();
+    renderCustomizer();
+    renderCake();
     switchView("my-cake");
 }
+
+initializeApp();
