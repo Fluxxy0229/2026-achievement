@@ -3,7 +3,7 @@ import { del, list, put } from "@vercel/blob";
 
 const PREFIX = "cakes/";
 const NAME_PATTERN = /^[\p{L}\p{N}_. -]{2,24}$/u;
-const STYLE_IDS = new Set(["classic", "sprinkles", "berries", "layered"]);
+const STYLE_IDS = new Set(["classic", "sprinkles", "berries", "layered", "stars", "flowers", "hearts"]);
 const COLOR_IDS = new Set(["rose", "lavender", "peach", "mint", "vanilla", "blueberry"]);
 
 function reply(response, status, payload) {
